@@ -1,129 +1,91 @@
-# Tela Studio v0.5.2
+# Tela Studio（Linux 定制版）
 
-[![Language: English | 简体中文 | 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#language-support--多语言支持)
-[![Release: v0.5.2](https://img.shields.io/badge/Release-v0.5.2-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
-[![Engine: tela v0.5.22 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.22%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
+> **本仓库 fork 自 [panxxpan/Tela-H3-Studio](https://github.com/panxxpan/Tela-H3-Studio)**（上游 v0.5.2），在此基础上做了 Linux 适配与本地化改造。原项目版权归原作者所有，本 fork 仅保留改造所需的最小改动。
 
-**English** | [简体中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md)
-
-Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://github.com/sfumato-ai/tela). `tela` is a native C++/CUDA CLI engine for running MiniMax-H3 (Ref2VA, FL2VA, H3-Image, FastH3 Omni, AnyFlow 2.0) and Viggle Remake models locally. Tela Studio wraps it in a clean desktop UI with dedicated **Beginner Mode** and **Pro Mode** workspaces, **Light / Dark Theme** switching, **English / Simplified Chinese / Traditional Chinese**, and **Multi-GPU** selection.
-
-![Tela Studio v0.4.3 Main Interface](./docs/screenshots/tela-studio-main.png)
-
-> This repository contains only the interface layer (`studio/`, `启动Tela创作中台.bat`, localization assets, and tools). The `tela` engine, CUDA runtime libraries, and model weights are not bundled. This project is independent and not affiliated with Sfumato AI.
+这是一个 [MiniMax H3](https://github.com/MiniMax-AI) 视频生成模型的本地创作工作台，提供 Web UI 管理提示词、任务队列、模型下载与生成流程。推理引擎使用 [sfumato-ai/tela](https://github.com/sfumato-ai/tela)。
 
 ---
 
-## Language Support / 多语言支持
+## 与上游的差异
 
-**English, 简体中文, and 繁體中文** are built into both **Beginner** and **Pro** workspaces across **Character Swap, Video Generation, and High-Resolution Images**.
+本 fork 在官方 v0.5.2 基础上增加了以下改动：
 
-- Click **简体**, **繁體**, or **EN** in the top bar to switch instantly without restarting.
-- Your preference is stored in the browser (`tela.ui.language`) and restored automatically on future visits.
-- Switching languages affects presentation only — model identifiers, user prompts, CLI flags, and generation payloads stay 100% identical.
-- See the [localization guide](./docs/I18N.md) for the i18n architecture, `tools/audit_i18n.py` maintenance workflow, and adding new languages.
+| 改动 | 说明 |
+|---|---|
+| **Linux 启动脚本** | 新增 `start_tela.sh`，Linux 下可直接启动（官方仅提供 Windows 的 `bootstrap.ps1`） |
+| **引擎拉取脚本** | 新增 `fetch_tela.sh`，从 tela 官方 Releases 自动下载并校验引擎，仓库本身不含 800MB 二进制 |
+| **HTTP Basic Auth** | 可选鉴权，通过 `TELA_AUTH_USER` / `TELA_AUTH_PASS` 启用，保护局域网访问 |
+| **大模型超时可调** | 写词/看图超时从 90s/60s 放宽到 600s，可用 `TELA_LLM_TIMEOUT` 全局覆盖（新版改在 `studio/services/comfy_llm.py`） |
+| **外网访问可配** | `TELA_HOST=0.0.0.0` 允许局域网访问（默认仍为 `127.0.0.1`） |
+| **基于 v0.5.2 重构版** | 上游 v0.5.2 将单体 app.py 拆分为模块化架构，本 fork 已迁移全部补丁适配新架构 |
+| **部署文档** | 新增 `LINUX-部署说明.md`，含环境、配置、升级、故障排查 |
 
-## What's New in v0.5.2
+**功能主体与原版一致**，未改动生成逻辑、模型或任务流程。
 
-- **Full `sfumato-ai/tela v0.5.22` Engine Adaptation (`BEST_TELA_VERSION = "0.5.22"`)**:
-  - Added native FP16 Video VAE decoding (`--quant vae-video-dec=fp16`) with standalone FP16 VAE catalog entry & readiness checks.
-  - Added the `TAEH3` 9.9 MB INT8 neural live preview decoder catalog entry (`vae_approx/`) and unified `--preview` modes (`auto` / `taeh3_12` / `taeh3_24` / `linear` / `off`), where `auto` probes local `TAEH3` weights first to avoid domestic network stalls.
-  - Added `--quant text=int4` prebuilt W4A8 compatibility guard, `--quant text=w4a16` CPU repack option, and `tela quantize` v2 mixed-precision flags (`--av-lambda`, `--keep-int8-blocks`).
-- **Dual-Layer RSA-2048 + SHA-256 Official Integrity & Anti-Resale Guard**:
-  - Added `studio/core/integrity_guard.py` and `Source-Available Community License v1.1` strict non-resale clause, startup author & anti-scam refund notice modal (`Official Free · panxxpan` top-bar badge), per-task verification gate (`403` intercept), and a non-dismissible offline/tamper lockout alarm modal.
+> v0.5.2 新增了 RSA/SHA-256 完整性校验，仅保护 9 个核心文件（`run_tela.py`、`integrity_guard.py`、`updater.py`、前端静态资源等）。本 fork 的改动只落在 `studio/app.py` 与 `studio/services/comfy_llm.py`——**均不在校验名单内**，因此不会触发"篡改"拦截，任务正常执行。
 
-### Earlier in v0.5.1
+---
 
-- **Boot Reliability & Browser Compatibility**:
-  - Overrode Windows Registry `.js` `text/plain` ES-Module MIME mappings, added a direct `studio/app.py` `sys.path` guard, older-Chromium `Object.hasOwn`/`at`/`replaceAll` polyfills, `?v=0.5.1` cache-busted static URLs, resilient modal opening, and an 8s boot diagnostic watchdog.
-- **Thumbnail Cache & Stage Decoder VRAM Release ([PR #50](https://github.com/panxxpan/Tela-H3-Studio/pull/50), thanks [@pokedo0](https://github.com/pokedo0))**:
-  - Added `/api/thumb` lightweight JPEG thumbnail caching (`<img loading="lazy">`) and PiP-safe stage `<video>` decoder VRAM release / DOM reuse.
-- **Auto-Shutdown, Notifications, `0.1 MP` Draft, Gallery Starring & Stage Params ([PR #52](https://github.com/panxxpan/Tela-H3-Studio/pull/52), [PR #51](https://github.com/panxxpan/Tela-H3-Studio/pull/51), thanks [@pokedo0](https://github.com/pokedo0), [@chenyufei434-glitch](https://github.com/chenyufei434-glitch))**:
-  - Added post-queue auto-shutdown with live countdown cancel banner, unified Windows WinRT Toast notifications + 3-note completion chime (`video_done.wav`), `0.1 MP` fast video draft preset, gallery starring (`★ Starred Only`), and a collapsible stage parameter details panel.
-- **Kohya H3 LoRA, Flat Extra Model Dirs & Searchable LoRA Dropdowns ([PR #47](https://github.com/panxxpan/Tela-H3-Studio/pull/47), [PR #48](https://github.com/panxxpan/Tela-H3-Studio/pull/48), [PR #49](https://github.com/panxxpan/Tela-H3-Studio/pull/49), thanks [@MarsSovereign](https://github.com/MarsSovereign))**:
-  - Added Kohya-format H3 LoRA recognition, ComfyUI grouped `w4/w6` (`weight_s_rel`) TE warning, flat `.safetensors` extra model dir support, searchable LoRA dropdowns, and decimal typing fix.
-- **Video Swap Multi-Image Upload, Role Tags & AI Input Manager ([Issue #53](https://github.com/panxxpan/Tela-H3-Studio/issues/53), thanks [@Jimmy9511](https://github.com/Jimmy9511))**:
-  - Added `<Picture 2..7>` drag-and-drop multi-image upload, per-image asset role tags, and a pre-AI-write input manager.
+## 快速开始（Linux）
 
-### Earlier in v0.5.0
+```bash
+git clone https://github.com/qingyanjiu/t_linux_auto.git
+cd t_linux_auto
 
-- **Full `sfumato-ai/tela v0.5.21` Kernel Adaptation (`BEST_TELA_VERSION = "0.5.21"`)**:
-  - Lossless `-c:v copy` Video-to-Audio dubbing (`--dub`) & seamless multi-frame video+audio continuation (`--extend [:frames][:at=idx][:no-audio][:soft]`) submodes in Video workspace;
-  - Composable base-H3 guidance (`--guidance` & `--slg`), host text-refiner residency (`--refiner-residency host`, saving ~1.5 GiB VRAM on LoRA renders), and reproducible render metadata (`--metadata embed|sidecar|none`);
-  - Direct loading of unpruned Comfy-Org H3 checkpoints (`minimax_h3_{fl2va,ref2va}_{bf16,int8_convrot}`) via load-time rank-8 AdaLN projection, `tela doctor --json` CUDA kernel-image diagnostics (`kernel_image_ok`), and Windows non-ASCII safe-path staging for `--dub`/`--extend`/`--from`.
-- **Full-Stack Clean Architecture Refactoring**:
-  - **Backend Layered Decomposition**: Decomposed the 16,668-line `studio/app.py` monolith into a strictly unidirectional layered architecture (`studio/core`, `studio/catalog`, `studio/schemas`, `studio/runtime`, `studio/compilers`, `studio/services`, `studio/routes`) behind a 199-line backward-compatible `studio/app.py` facade, featuring composable Pydantic mixins, a `DEPRECATED_FIELD_ALIASES` schema migrator, and `TASK_REGISTRY`.
-  - **Frontend Native ES Modules**: Decomposed the 14,065-line HTML monolith into a 3,450-line HTML shell (`studio/static/index.html`) + 3 modular CSS stylesheets + 11 zero-build Native ES Modules (`core`, `components`, `workspaces`, `modals`) with `StudioStore` transaction batching, a 3-guard `BindingEngine`, keyed `AbortController` preview cancellation, `<script type="importmap">`, and `/static/` `Cache-Control: no-cache`.
-  - **Atomic Self-Updater Pruning**: Enhanced the self-updater with atomic whitelisted orphan-file and empty-directory pruning across both upgrades and rollbacks.
+chmod +x start_tela.sh fetch_tela.sh
 
-## Requirements
+# 1. 拉取 tela 推理引擎（约 473MB，从官方 Releases 下载并校验 SHA256）
+./fetch_tela.sh
 
-- **OS & GPU**: Windows 10 or 11 with an NVIDIA GPU (6 GB VRAM minimum). Prebuilt `tela` binaries target `sm_86`, `sm_89`, and `sm_120` (RTX 30, 40, and 50 series). Multi-GPU systems (e.g., RTX 40 + RTX 50) are supported via the built-in `--device` selector.
-- **Driver**: NVIDIA driver supporting CUDA 12.8+ (`572+` recommended on Windows).
-- **Disk Space**: 40 GB+ free space for models (4-bit Qwen3-VL & Viggle INT4 cut footprint roughly in half; existing ComfyUI models can be reused read-only via zero-space discovery in **Settings** / **Models**).
-- **System Memory**: On machines with 32 GB RAM or less, set a 45–65 GB Windows page file on SSD. Tela Studio reads real available commit memory and VRAM for live OOM protection.
-- **Python**: Python 3.9+ (portable Python 3.12 is downloaded automatically on first launch if missing).
-- **Tela Engine**: Download `tela-windows-x86_64-cu134.zip` (CUDA 13+ drivers) or `tela-windows-x86_64-cu128.zip` from [tela Releases](https://github.com/sfumato-ai/tela/releases) (or build upstream `main` for native **RelayVSR** / **SeedVR2** upscaling) and extract it. Best compatible with **tela v0.5.22 / main** (backward compatible with `v0.5.1+` via automatic L0 version gating).
+# 2. 启动 Web UI
+./start_tela.sh
+```
 
-## Installation
+浏览器打开 `http://127.0.0.1:17860`（端口以启动输出为准）。首次启动后进「模型管家」下载 H3 模型权重（需 40GB+ 磁盘）。
 
-1. Download `Tela-H3-Studio-v0.5.2.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
-2. Copy `studio/`, `run_tela.py`, and `启动Tela创作中台.bat` into your extracted `tela` folder alongside `bin`:
+> ⚠️ 本仓库**不包含** tela 引擎二进制和模型权重，均由脚本按需从官方源拉取。这是为了保持仓库轻量（约 11MB），便于快速 clone 和同步。
 
-   ```text
-   D:\Tela\
-   ├── bin\tela.exe           from the official tela release
-   ├── assets\                from the official tela release
-   ├── presets\               from the official tela release
-   ├── studio\                from this repository
-   ├── run_tela.py            from this repository
-   └── 启动Tela创作中台.bat    from this repository
-   ```
+### 局域网访问（建议加鉴权）
 
-3. Double-click `启动Tela创作中台.bat`. Keep the background console window open while using the workbench.
-4. Click **Models** (模型管家) in the top bar:
-   - **Multi-GPU users**: Pick your preferred GPU from **Active GPU Device (`--device`)** first so precision recommendations (e.g., `NVFP4` on RTX 50 series vs. `INT4` on RTX 30/40 series) match that card.
-   - **Existing ComfyUI users**: Point to your ComfyUI models folder and click **Link / Scan** to reuse MiniMax-H3 weights with zero extra disk usage.
-   - **Fresh setup**: Pick a model directory, select the features you want, and click **Download Bundle** to automatically set up CUDA 12 runtime libraries, FFmpeg, and model weights.
+```bash
+TELA_HOST=0.0.0.0 TELA_AUTH_USER=admin TELA_AUTH_PASS='你的强密码' ./start_tela.sh
+```
 
-## Key Features
+不设 `TELA_AUTH_*` 时不鉴权；设了 `TELA_HOST=0.0.0.0` 又不设鉴权，启动脚本会打印安全警告。
 
-- **Dual Workspaces & L0–L6 Pipeline Guard**: Seamless sync between **Beginner Mode** and **Pro Mode** (`01 Pipeline & Models → 02 Media & Audio → 03 Canvas & Windowing → 04 Sampling & Checks`), uniform 6-card pipeline presets (LightX2V 8-step, Pika Flex 6-step, CZX 15-step, Native 25-step + TeaCache, pi-H3 4-step DWD, Auto Reset), live conflict diagnostics with one-click fixes, and a mandatory Pre-Flight Check before every render.
-- **Multi-GPU Selection & `CUDA_VISIBLE_DEVICES` Support**: Switch GPUs on the fly from **Models** or **Settings**. Automatically passes `--device N` to `tela doctor`, `render`, and `quantize`, and aligns hardware checks, precision recommendations, and VRAM budgets to the selected GPU.
-- **Single-Pass Default & Adaptive 6 GB–32 GB+ Block Streaming**: Video generation renders in one continuous pass by default (only splitting into windows when explicit `||` beats are written, avoiding unwanted scene repetition). Adaptive `--vram-budget` 50-layer block streaming protects 6 GB–32 GB+ GPUs (with `--preload-codecs off` on ≤12 GB cards), plus manual **Conservative / Recommended / Aggressive / Custom GB** VRAM safety lines in **Settings**.
-- **Character Swap & Viggle Remake Editing**: Supports both **Ref2VA Classic Swap** and **Viggle Remake 6-step Swap / Video Edit** (`--remake on`, `--pins`, `--keyframe-until`, `0.38/0.57 MP` ladder, `0.28 MP` guide speedup), frame-locked side-by-side and draggable curtain comparison, aspect-preserving center crop, 5-second preview or unlimited full-length output, and anti-bleed controls.
-- **Video Generation**: Standard T2V/I2V, Multi-Reference (`≤9 images + 1 video + 1 audio`), and First/Last Frame (FL2VA). Official `0.4 / 0.5 / 0.7 / 0.98 / 1.5 / 2.0 MP` resolution ladder, fractional durations (e.g. `2.5s`) snapping to `17k+5` frames, prompt-driven `||` Context Window beat sizing, and `v0.4.21` `--ref-cache`, `attn=fp4`, feathered `vae-video-dec=int8|int8:bf16`, `--crf`, `--pix-fmt`, and `--cuda-graph` controls.
-- **Sampling Recipes, ComfyUI Importer & Official H3 AI Prompting**: Interactive SVG `--knots` Sigmas editor, ComfyUI JSON parameter extractor (ignoring bypassed `strength=0` nodes), and optional OpenAI-compatible AI prompt assistant following official MiniMax-H3 formatting (`[Shot 1]`, verbatim `<d>` dialogue, `N/A` default music).
-- **16 MP Still Images & AI High-Res Upscaling**: Uses native **H3-Image** by default (6-step PDD with `--audio none` and Ostris 2D Image VAE), gracefully falling back to single-frame video checkpoints only if H3-Image is absent; supports `4 MP / 8 MP / 16 MP` grids, `4:3` framing, and one-click handoff to Swap, Video, or **AI Upscale** (**RelayVSR** & **SeedVR2** 3B/7B via `--upscaler`, standalone or chained).
-- **Host RAM Budget & NVMe Spill**: Configure `--ram-budget` and `--spill-dir` right inside **Settings** alongside per-GPU VRAM safety presets, multi-GPU selection, and one-click CUDA 12/13 runtime repair.
+---
 
-Generated outputs are saved under `outputs/` alongside `.meta.json` parameter snapshots for one-click gallery playback and parameter reuse.
+## 常用环境变量
 
-## Acknowledgments
+| 变量 | 默认值 | 作用 |
+|---|---|---|
+| `TELA_HOST` | `127.0.0.1` | 监听地址，设 `0.0.0.0` 允许局域网访问 |
+| `TELA_PORT` | 自动 | 固定端口 |
+| `TELA_LLM_TIMEOUT` | `600` | 大模型请求超时（秒），覆盖全部 LLM 调用 |
+| `TELA_AUTH_USER` / `TELA_AUTH_PASS` | 空 | 同时设置时启用 HTTP Basic Auth |
+| `TELA_AUTH_REALM` | `Tela Studio` | 登录框提示文字 |
+| `TELA_PYTHON` | 自动 | 指定 Python 解释器 |
+| `TELA_NO_BROWSER` | 自动 | 设 `1` 时不自动打开浏览器 |
 
-Thank you to the community members and upstream authors who helped shape Tela Studio:
+完整说明见 **[LINUX-部署说明.md](LINUX-部署说明.md)**。
 
-- **[@98jinshanshan](https://github.com/98jinshanshan)** — Contributed Model Manager calibration/scan separation and per-mode Model Readiness status strips integrated in `v0.4.12` ([PR #31](https://github.com/panxxpan/Tela-H3-Studio/pull/31), [PR #32](https://github.com/panxxpan/Tela-H3-Studio/pull/32)).
-- **[@wangqianreally](https://github.com/wangqianreally)** — Contributed the Swap Onion Skin overlay comparison mode and trilingual translations integrated in `v0.4.12` ([PR #33](https://github.com/panxxpan/Tela-H3-Studio/pull/33)).
-- **[@jerryYuX](https://github.com/jerryYuX)** — Proposed configurable multi-directory extra model roots (`extra_model_dirs`) landed in `v0.4.12` ([Issue #34](https://github.com/panxxpan/Tela-H3-Studio/issues/34)).
-- **[@chenfanjey](https://github.com/chenfanjey)** — Reported duplicate upload/output storage growth, leading to SHA-256 upload deduplication & cleanup landed in `v0.4.12` ([Issue #30](https://github.com/panxxpan/Tela-H3-Studio/issues/30)).
-- **WeChat Community Workbench Contributor** — Shared community workbench enhancements & UX ideas adapted in `v0.4.12` (real-time hardware monitor HUD, log auto-collapse, Swap Watch-Prompt, hard-cut detection, H3 prompt reference guide, Reinhard color transfer).
-- **[@pokedo0](https://github.com/pokedo0)** — Contributed `21:9` ultrawide aspect ratio support landed in `v0.4.11` ([PR #28](https://github.com/panxxpan/Tela-H3-Studio/pull/28)).
-- **[@jovanyGao](https://github.com/jovanyGao)** — Reported Windows GBK/UTF-8 prompt encoding errors resolved in `v0.4.11` ([Issue #27](https://github.com/panxxpan/Tela-H3-Studio/issues/27)).
-- **[@MarsSovereign](https://github.com/MarsSovereign)** — Contributed UX feedback driving scheduler presets, persistent expert mode, custom recipe fidelity, and mode hints in `v0.4.11` ([Issue #26](https://github.com/panxxpan/Tela-H3-Studio/issues/26)).
-- **[@Ning-987](https://github.com/Ning-987)** — Requested unlimited single-task multi-LoRA stacking landed in `v0.4.11` ([Issue #23](https://github.com/panxxpan/Tela-H3-Studio/issues/23)).
-- **[@yishiqwq](https://github.com/yishiqwq)** — Contributed detailed diagnostics, root-cause writeups, and test criteria for multi-GPU `CUDA_DEVICE_ORDER=PCI_BUS_ID` ordering, pip official PyPI fallback on HTTP 403, and vertical aspect auto-detection & gallery layout fixed in `v0.4.5` ([Issues #18](https://github.com/panxxpan/Tela-H3-Studio/issues/18), [#19](https://github.com/panxxpan/Tela-H3-Studio/issues/19), [#20](https://github.com/panxxpan/Tela-H3-Studio/issues/20)), and proposed integrating the official MiniMax-H3 prompt-writing skill in `v0.4.11` ([Issue #25](https://github.com/panxxpan/Tela-H3-Studio/issues/25)).
-- **[@vstone2024](https://github.com/vstone2024)** — Proposed drag-and-drop reference image reordering to keep `<Picture N>` indices intact ([Issue #22](https://github.com/panxxpan/Tela-H3-Studio/issues/22)).
-- **[@madisonTc](https://github.com/madisonTc)** — Reported `hf-mirror.com` download failures and logs, leading to direct HuggingFace fallback and clearer SSL/proxy guidance ([Issue #21](https://github.com/panxxpan/Tela-H3-Studio/issues/21)).
-- **[@dj1394](https://github.com/dj1394)** — Requested highlighting and auto-expanding required bundle models in Model Manager for local weight reuse ([Issue #14](https://github.com/panxxpan/Tela-H3-Studio/issues/14)).
-- **[@eokoo](https://github.com/eokoo)** — Reported the global drag-and-drop browser navigation bug fixed in `v0.4.1` ([Issue #12](https://github.com/panxxpan/Tela-H3-Studio/issues/12)) and the ComfyUI `loras/` root hardlink duplication bug fixed in `v0.4.5` ([Issue #16](https://github.com/panxxpan/Tela-H3-Studio/issues/16)).
-- **[@BIGWOO](https://github.com/BIGWOO)** — Contributed Traditional Chinese (`繁體中文`) localization support ([PR #11](https://github.com/panxxpan/Tela-H3-Studio/pull/11)).
-- **爱鼓捣的大白（微信一群）** — Contributed real-world stability and UX improvements adopted in `v0.3.5` and `v0.3.7`: `run_tela.py` ComfyUI `python_embeded` (`._pth`) fix, SSE log auto-reconnect & smart scrolling, elapsed timer, `is_accel_lora` & `runtime_mixed` guards, empty-description swap prompt hardening, horizontal Pro pipeline rail, `@` reference autocomplete, Lightbox preview, and per-tab gallery filtering.
-- **[@xiyunyun](https://github.com/xiyunyun)** — Fixed Windows `ffprobe` / `tela` path issues with non-ASCII / Chinese uploaded filenames ([PR #3](https://github.com/panxxpan/Tela-H3-Studio/pull/3)).
-- **[@aigc-unclejoel](https://github.com/aigc-unclejoel)** — Contributed the full Simplified Chinese / English bilingual UI, automated localization tests, and `tools/audit_i18n.py` ([PR #2](https://github.com/panxxpan/Tela-H3-Studio/pull/2)).
-- **[@jammyjaccy](https://github.com/jammyjaccy)** — Proposed and detailed the multi-GPU device selection (`--device`) and `CUDA_VISIBLE_DEVICES` workflow ([Issue #1](https://github.com/panxxpan/Tela-H3-Studio/issues/1)).
-- **[sfumato-ai/tela](https://github.com/sfumato-ai/tela)** — Built the upstream native C++/CUDA inference engine powering MiniMax-H3 and Viggle Remake.
+---
 
-## License
+## 同步上游更新
 
-[Source-Available Community License v1.0](./LICENSE). Free for personal, non-commercial use. Organizations at or above USD 1 million in annual revenue or cumulative funding require a commercial license. Redistributions must retain the license and document modifications.
+本仓库的 `upstream` 指向官方 `panxxpan/Tela-H3-Studio`。需要跟进官方更新时：
+
+```bash
+git fetch upstream
+git merge upstream/main
+```
+
+冲突只可能出现在 `studio/app.py`（本 fork 改动的唯一上游文件）；`start_tela.sh`、`fetch_tela.sh`、文档等新增文件不受影响。详见部署文档第 9 节。
+
+---
+
+## 许可证
+
+- 原项目与 Tela Studio 相关代码：版权归上游作者，遵循原仓库 [LICENSE](LICENSE)。
+- tela 推理引擎：独立的第三方二进制，由 `fetch_tela.sh` 从官方 Releases 获取，其许可证归档在引擎包内（`bin/licenses/`）。
+- 本 fork 的改动：按原项目许可证条款提供。

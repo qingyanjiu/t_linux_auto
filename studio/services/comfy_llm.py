@@ -434,8 +434,23 @@ def _llm_models_url(base_url: str) -> str:
     return url
 
 
+def _llm_timeout_env() -> int | float | None:
+    """Local patch: optional global override for every LLM request timeout (e.g. TELA_LLM_TIMEOUT=600)."""
+    raw = (os.environ.get("TELA_LLM_TIMEOUT") or "").strip()
+    if not raw:
+        return None
+    try:
+        val = float(raw)
+    except ValueError:
+        return None
+    return val if val > 0 else None
+
+
 def _post_chat_completion(url: str, *, headers: dict[str, str], payload: dict[str, Any], timeout: int | float) -> requests.Response:
     """Adapt once per rejected option (max_completion_tokens / temperature); other errors return unchanged."""
+    _env_timeout = _llm_timeout_env()
+    if _env_timeout is not None:
+        timeout = _env_timeout
     body = dict(payload)
     if (
         urlparse(url).hostname == "api.openai.com"
@@ -1217,10 +1232,10 @@ def run_swap_watch_prompt(req: SwapWatchReq) -> dict[str, Any]:
                 "temperature": 0.25,
                 "max_tokens": 3000,
             },
-            timeout=90,
+            timeout=600,
         )
     except timeout_exc as exc:
-        raise HTTPException(status_code=504, detail="看片写词超时（90秒），请重试。") from exc
+        raise HTTPException(status_code=504, detail="看片写词超时（600秒），请重试。") from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"调用大模型接口失败：{exc}") from exc
     if not resp.ok:
@@ -1293,10 +1308,10 @@ def run_llm_test(req: LlmTestReq) -> dict[str, Any]:
             _llm_chat_url(base),
             headers=_llm_headers(key),
             payload={"model": model, "messages": [{"role": "user", "content": "Reply with OK only."}], "max_tokens": 64, "temperature": 0},
-            timeout=30,
+            timeout=120,
         )
     except timeout_exc as exc:
-        raise HTTPException(status_code=504, detail="连接超时（30秒），请检查网络或接口地址。") from exc
+        raise HTTPException(status_code=504, detail="连接超时（120秒），请检查网络或接口地址。") from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"无法连接到接口：{exc}") from exc
 
@@ -1324,7 +1339,7 @@ def run_llm_models(req: LlmModelsReq) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="请先填写 API Key")
     req_mod = app_attr("requests", requests)
     try:
-        resp = req_mod.get(_llm_models_url(base), headers=_llm_headers(key), timeout=15)
+        resp = req_mod.get(_llm_models_url(base), headers=_llm_headers(key), timeout=60)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"拉取模型列表失败：{exc}") from exc
     if not resp.ok:
@@ -1407,10 +1422,10 @@ def run_analyze_media(req: AnalyzeMediaReq) -> dict[str, Any]:
                 "temperature": 0.2,
                 "max_tokens": 1200,
             },
-            timeout=60,
+            timeout=600,
         )
     except timeout_exc as exc:
-        raise HTTPException(status_code=504, detail="看图识别超时（60秒），请重试。") from exc
+        raise HTTPException(status_code=504, detail="看图识别超时（600秒），请重试。") from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"调用大模型接口失败：{exc}") from exc
     if not resp.ok:
@@ -1518,7 +1533,7 @@ def run_ai_write_prompt(req: AiWritePromptReq) -> dict[str, Any]:
             user_content=content,
             eff_sec=eff_sec,
             req_beats=req_beats,
-            timeout=90,
+            timeout=600,
             use_vision_error=True,
         )
         return {
@@ -1556,10 +1571,10 @@ def run_ai_write_prompt(req: AiWritePromptReq) -> dict[str, Any]:
                 "temperature": 0.35,
                 "max_tokens": 3000,
             },
-            timeout=90,
+            timeout=600,
         )
     except timeout_exc as exc:
-        raise HTTPException(status_code=504, detail="AI 写词超时（90秒），请重试。") from exc
+        raise HTTPException(status_code=504, detail="AI 写词超时（600秒），请重试。") from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"调用大模型接口失败：{exc}") from exc
     if not resp.ok:
@@ -1682,7 +1697,7 @@ def run_polish_prompt(req: PolishPromptReq) -> dict[str, Any]:
             user_content=user_prompt_input,
             eff_sec=eff_sec,
             req_beats=req_beats,
-            timeout=90,
+            timeout=600,
             use_vision_error=False,
         )
         return {
@@ -1754,7 +1769,7 @@ def run_polish_prompt(req: PolishPromptReq) -> dict[str, Any]:
             base_url,
             headers=_llm_headers(cfg.get("llm_api_key", "")),
             payload=payload,
-            timeout=60,
+            timeout=600,
         )
         if not resp.ok:
             raise HTTPException(status_code=502, detail=f"大模型接口返回错误 ({resp.status_code}): {resp.text[:160]}")

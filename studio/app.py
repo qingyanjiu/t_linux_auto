@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-import asyncio, base64, ctypes, datetime, hashlib, importlib, io, json, math, mimetypes, os, queue
+import asyncio, base64, ctypes, datetime, hashlib, hmac, importlib, io, json, math, mimetypes, os, queue
 import re, secrets, shlex, shutil, site, socket, struct, subprocess, sys, tempfile, threading
 import time, traceback, uuid, webbrowser, zipfile
 from collections import deque
@@ -19,7 +19,7 @@ if __name__ == "__main__":
     sys.modules["studio.app"] = sys.modules[__name__]
 
 from fastapi import Body, FastAPI, File, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import requests
@@ -124,6 +124,50 @@ for _ext, _mime in (
 app.mount("/static", StaticFiles(directory=str(STUDIO_DIR / "static")), name="static")
 
 
+# ------------------------------------------------------------------------------
+# Local patch: optional HTTP Basic Auth (browser native dialog, zero frontend change)
+#   TELA_AUTH_USER / TELA_AUTH_PASS  ->  enable. Unset or empty -> auth disabled.
+#   TELA_AUTH_REALM                  ->  optional realm text, default "Tela Studio".
+# ------------------------------------------------------------------------------
+_AUTH_USER = (os.environ.get("TELA_AUTH_USER") or "").strip()
+_AUTH_PASS = os.environ.get("TELA_AUTH_PASS") or ""
+_AUTH_REALM = (os.environ.get("TELA_AUTH_REALM") or "Tela Studio").strip() or "Tela Studio"
+_AUTH_ENABLED = bool(_AUTH_USER and _AUTH_PASS)
+
+
+def _auth_ok(header_value: str) -> bool:
+    """Constant-time check of an `Authorization: Basic ...` header."""
+    if not header_value:
+        return False
+    scheme, _, payload = header_value.partition(" ")
+    if scheme.lower() != "basic" or not payload:
+        return False
+    try:
+        raw = base64.b64decode(payload.strip(), validate=False).decode("utf-8", "replace")
+    except Exception:
+        return False
+    user, sep, pwd = raw.partition(":")
+    if not sep:
+        return False
+    user_ok = hmac.compare_digest(user.encode("utf-8"), _AUTH_USER.encode("utf-8"))
+    pass_ok = hmac.compare_digest(pwd.encode("utf-8"), _AUTH_PASS.encode("utf-8"))
+    return bool(user_ok and pass_ok)
+
+
+@app.middleware("http")
+async def _basic_auth_guard(request: Request, call_next):
+    """Gate every HTTP route (including /outputs and /static) behind Basic Auth when enabled."""
+    if not _AUTH_ENABLED:
+        return await call_next(request)
+    if _auth_ok(request.headers.get("authorization", "")):
+        return await call_next(request)
+    return PlainTextResponse(
+        "401 Unauthorized",
+        status_code=401,
+        headers={"WWW-Authenticate": f'Basic realm="{_AUTH_REALM}", charset="UTF-8"'},
+    )
+
+
 @app.middleware("http")
 async def _static_no_cache_middleware(request: Request, call_next):
     response = await call_next(request)
@@ -223,7 +267,7 @@ def main() -> None:
     print("========================================================\n")
     if os.environ.get("TELA_NO_BROWSER") != "1":
         threading.Thread(target=_open_app_window, args=(url,), daemon=True).start()
-    config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
+    config = uvicorn.Config(app, host=(os.environ.get("TELA_HOST") or "127.0.0.1").strip(), port=port, log_level="warning")
     server = uvicorn.Server(config)
     _core_context._UVICORN_SERVER = server
     _UVICORN_SERVER = server
