@@ -623,6 +623,10 @@ def _invoke_llm_chat(
     conn_error_prefix: str = "调用大模型接口失败：",
 ) -> tuple[str, str]:
     """Routes chat completion to either a connected local AI agent or the OpenAI-compatible API."""
+    _env_timeout = _llm_timeout_env()
+    if _env_timeout is not None:
+        timeout = _env_timeout
+        timeout_detail = re.sub(r"（\d+秒）", f"（{timeout:g}秒）", timeout_detail)
     if normalize_llm_provider(cfg.get("llm_provider")) == "local_agent":
         local_fn = app_attr("run_local_agent_chat", run_local_agent_chat)
         return local_fn(
@@ -683,8 +687,23 @@ def _llm_models_url(base_url: str) -> str:
     return url
 
 
+def _llm_timeout_env() -> int | float | None:
+    """Local patch: optional global override for every LLM request timeout (e.g. TELA_LLM_TIMEOUT=600)."""
+    raw = (os.environ.get("TELA_LLM_TIMEOUT") or "").strip()
+    if not raw:
+        return None
+    try:
+        val = float(raw)
+    except ValueError:
+        return None
+    return val if val > 0 else None
+
+
 def _post_chat_completion(url: str, *, headers: dict[str, str], payload: dict[str, Any], timeout: int | float) -> requests.Response:
     """Adapt once per rejected option (max_completion_tokens / temperature); other errors return unchanged."""
+    _env_timeout = _llm_timeout_env()
+    if _env_timeout is not None:
+        timeout = _env_timeout
     body = dict(payload)
     if (
         urlparse(url).hostname == "api.openai.com"
@@ -1664,9 +1683,9 @@ def run_swap_watch_prompt(req: SwapWatchReq) -> dict[str, Any]:
         model_name=model_name,
         temperature=0.25,
         max_tokens=3000,
-        timeout=90,
+        timeout=600,
         use_vision_error=True,
-        timeout_detail="看片写词超时（90秒），请重试。",
+        timeout_detail="看片写词超时（600秒），请重试。",
     )
     raw_out = _clean_model_output(raw_text)
     if not raw_out:
@@ -1742,7 +1761,7 @@ def run_llm_test(req: LlmTestReq) -> dict[str, Any]:
             messages=[{"role": "user", "content": "Reply with OK only."}],
             temperature=0,
             max_tokens=64,
-            timeout=45,
+            timeout=_llm_timeout_env() or 120,
         )
         latency_ms = int((time.monotonic() - t0) * 1000)
         return {"ok": True, "provider": "local_agent", "model": used_model, "reply": reply[:60], "latency_ms": latency_ms}
@@ -1766,10 +1785,10 @@ def run_llm_test(req: LlmTestReq) -> dict[str, Any]:
             _llm_chat_url(base),
             headers=_llm_headers(key),
             payload={"model": model, "messages": [{"role": "user", "content": "Reply with OK only."}], "max_tokens": 64, "temperature": 0},
-            timeout=30,
+            timeout=120,
         )
     except timeout_exc as exc:
-        raise HTTPException(status_code=504, detail="连接超时（30秒），请检查网络或接口地址。") from exc
+        raise HTTPException(status_code=504, detail="连接超时（120秒），请检查网络或接口地址。") from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"无法连接到接口：{exc}") from exc
 
@@ -1800,7 +1819,7 @@ def run_llm_models(req: LlmModelsReq) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="请先填写 API Key")
     req_mod = app_attr("requests", requests)
     try:
-        resp = req_mod.get(_llm_models_url(base), headers=_llm_headers(key), timeout=15)
+        resp = req_mod.get(_llm_models_url(base), headers=_llm_headers(key), timeout=(_llm_timeout_env() or 60))
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"拉取模型列表失败：{exc}") from exc
     if not resp.ok:
@@ -1877,9 +1896,9 @@ def run_analyze_media(req: AnalyzeMediaReq) -> dict[str, Any]:
         model_name=model_name,
         temperature=0.2,
         max_tokens=1200,
-        timeout=60,
+        timeout=600,
         use_vision_error=True,
-        timeout_detail="看图识别超时（60秒），请重试。",
+        timeout_detail="看图识别超时（600秒），请重试。",
     )
     try:
         parsed = _parse_llm_json(raw_text)
@@ -2025,7 +2044,7 @@ def run_ai_write_prompt(req: AiWritePromptReq) -> dict[str, Any]:
             user_content=content,
             eff_sec=eff_sec,
             req_beats=req_beats,
-            timeout=90,
+            timeout=600,
             use_vision_error=True,
         )
         return {
@@ -2064,9 +2083,9 @@ def run_ai_write_prompt(req: AiWritePromptReq) -> dict[str, Any]:
         model_name=model_name,
         temperature=0.35,
         max_tokens=3000,
-        timeout=90,
+        timeout=600,
         use_vision_error=True,
-        timeout_detail="AI 写词超时（90秒），请重试。",
+        timeout_detail="AI 写词超时（600秒），请重试。",
     )
     out = _clean_model_output(raw_out)
     if not out:
@@ -2213,7 +2232,7 @@ def run_polish_prompt(req: PolishPromptReq) -> dict[str, Any]:
             user_content=user_prompt_input,
             eff_sec=eff_sec,
             req_beats=req_beats,
-            timeout=90,
+            timeout=600,
             use_vision_error=False,
         )
         return {
@@ -2280,9 +2299,9 @@ def run_polish_prompt(req: PolishPromptReq) -> dict[str, Any]:
         model_name=model_name,
         temperature=0.35,
         max_tokens=1500 if req.mode == "image" else None,
-        timeout=60,
+        timeout=600,
         use_vision_error=False,
-        timeout_detail="AI 扩写超时（60秒），请重试。",
+        timeout_detail="AI 扩写超时（600秒），请重试。",
         conn_error_prefix="调用大模型 API 失败: ",
     )
     out = _clean_model_output(raw_out)
