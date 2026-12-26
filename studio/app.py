@@ -26,7 +26,7 @@ import requests
 
 STUDIO_VERSION = "0.5.9"
 RECOMMENDED_TELA_VERSION = "0.5.1"
-BEST_TELA_VERSION = "0.5.26"
+BEST_TELA_VERSION = "0.6.1"
 os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
 
 from studio.i18n import message, request_language

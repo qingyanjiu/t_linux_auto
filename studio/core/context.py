@@ -26,7 +26,7 @@ def _read_app_version_const(name: str, fallback: str) -> str:
 
 STUDIO_VERSION = _read_app_version_const("STUDIO_VERSION", "0.5.9")
 RECOMMENDED_TELA_VERSION = _read_app_version_const("RECOMMENDED_TELA_VERSION", "0.5.1")
-BEST_TELA_VERSION = _read_app_version_const("BEST_TELA_VERSION", "0.5.26")
+BEST_TELA_VERSION = _read_app_version_const("BEST_TELA_VERSION", "0.6.1")
 
 
 RUNTIME_SINGLETONS: dict[str, Any] = {}

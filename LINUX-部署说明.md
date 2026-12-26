@@ -5,7 +5,7 @@
 >
 > **本地分支**：`main`（基于上游 v0.5.9，commit `a365150`）
 > **最后更新**：2026-12-26
-> **适用版本**：Tela Studio v0.5.9 + tela 引擎 v0.5.26
+> **适用版本**：Tela Studio v0.5.9 + tela 引擎 v0.6.1
 
 ---
 
@@ -55,7 +55,7 @@ Tela-H3-Studio 是一个**本地 Web 工作台**，给 MiniMax-H3 视频生成�
 | Studio 源码 | ✅ 就绪 | **v0.5.9**，commit `a365150` |
 | 本地补丁 | ✅ 已迁移 | Linux 启动、鉴权、超时、外网访问（见第 6 节） |
 | Linux 启动脚本 | ✅ 就绪 | `start_tela.sh`，已实测 HTTP 200 |
-| 引擎拉取脚本 | ✅ 就绪 | `fetch_tela.sh`，自动跟随 `BEST_TELA_VERSION`（**0.5.26**） |
+| 引擎拉取脚本 | ✅ 就绪 | `fetch_tela.sh`，自动跟随 `BEST_TELA_VERSION`（**0.6.1**） |
 | CUDA 运行库 | ✅ 按需拉 | `fetch_tela.sh` 拉包时自带 `libcudart.so.13` + `libcublasLt.so.13` |
 | Python 依赖 | ✅ 已装 | fastapi / uvicorn / python-multipart / requests / **pillow** |
 | 访问鉴权 | ✅ 已内置 | HTTP Basic Auth，环境变量开关，实测 6/6 |
@@ -405,7 +405,7 @@ git log --oneline HEAD..upstream/main    # 看新提交
 
 ```bash
 ./fetch_tela.sh                    # 自动：版本取自 Studio 的 BEST_TELA_VERSION
-./fetch_tela.sh --version 0.5.26   # 指定版本
+./fetch_tela.sh --version 0.6.1   # 指定版本
 ./fetch_tela.sh --cuda 12          # 强制 CUDA 12（cu128）
 ./fetch_tela.sh --force            # 已有也重下
 ./fetch_tela.sh --check            # 只看当前安装状态
@@ -413,7 +413,7 @@ git log --oneline HEAD..upstream/main    # 看新提交
 ./fetch_tela.sh --local /path/to/x.tgz   # 离线包
 ```
 
-脚本做的事：读 `BEST_TELA_VERSION`（当前 **0.5.26**）→ `nvidia-smi` 探测 CUDA → 下载 → 官方 `SHA256SUMS.txt` 校验（不一致中止）→ 解压到仓库根 → 归档许可证并还原 Studio LICENSE → 幂等跳过。
+脚本做的事：读 `BEST_TELA_VERSION`（当前 **0.6.1**）→ `nvidia-smi` 探测 CUDA → 下载 → 官方 `SHA256SUMS.txt` 校验（不一致中止）→ 解压到仓库根 → 归档许可证并还原 Studio LICENSE → 幂等跳过。
 
 ### 9.4 版本兼容性
 
@@ -421,10 +421,14 @@ git log --oneline HEAD..upstream/main    # 看新提交
 
 ```python
 RECOMMENDED_TELA_VERSION = "0.5.1"    # 最低可用
-BEST_TELA_VERSION = "0.5.26"          # 最佳兼容
+BEST_TELA_VERSION = "0.6.1"          # 最佳兼容
 ```
 
-当前应装 **v0.5.26**（最佳；上游 v0.5.9 推荐，最低兼容 `v0.5.1+`）。降到 0.5.1 以下会有功能被禁用。
+当前目标装 **v0.6.1**（引擎最新版，2026-12-25 发布；`cu134` 需驱动 ≥ R580，`cu128` 需 ≥ R570）。本 fork 将 `BEST_TELA_VERSION` 提到 `0.6.1`，让 `fetch_tela.sh` 默认拉取最新版；上游 Studio v0.5.9 官方发布说明仍标注最佳兼容 `v0.5.26`，Studio 内部能力检测均为 `>=` 语义、无高版本硬拦截，但 0.6.x 的大规模重构未经本机 GPU 实测，若遇到 CLI 参数不兼容可回退：
+
+```bash
+./fetch_tela.sh --version 0.5.26 --force
+```
 
 ---
 
@@ -550,6 +554,10 @@ ssh -L 17860:127.0.0.1:17860 user@your-server
 
 ## 附录：升级实测验证记录
 
+### tela 引擎升级到 v0.6.1（2026-12-26）
+
+`sfumato-ai/tela` 于 2026-12-25 发布 v0.6.0 / v0.6.1（最新 `v0.6.1`），官方 `SHA256SUMS.txt` 仍提供 `tela-linux-x86_64-cu134.tar.gz` 与 `cu128` 包，资产命名不变。本 fork 将 `BEST_TELA_VERSION` 提到 `0.6.1`（`studio/app.py` 与 `studio/core/context.py` 同步），`fetch_tela.sh --dry-run` 验证默认目标为 `v0.6.1 / cu134` 且 URL 与校验源正确。Linux 机器上执行 `./fetch_tela.sh --force` 即可更新引擎。兼容性见 9.4 节。
+
 ### v0.5.2 → v0.5.9（2026-12-26，Windows 本地验证）
 
 基线重置到上游 v0.5.9（`a365150`），重新套用全部 Linux 补丁并同步文档：
@@ -558,7 +566,7 @@ ssh -L 17860:127.0.0.1:17860 user@your-server
 |---|---|
 | `py_compile` 语法校验 | ✅ app.py / comfy_llm.py |
 | 完整性清单（上游原始 blob） | ✅ 10/10 与 v0.5.9 一致，未触碰受保护文件 |
-| 无鉴权启动 | ✅ 根路由 HTTP 200，版本 0.5.9 / BEST_TELA 0.5.26 |
+| 无鉴权启动 | ✅ 根路由 HTTP 200，版本 0.5.9 / BEST_TELA 0.5.26（当时） |
 | 鉴权测试 6 项 | ✅ 6/6 |
 | `TELA_LLM_TIMEOUT` 覆盖 | ✅ 全局覆盖与无 env 默认 600s 均通过 |
 | 上游单元测试 | ✅ 单独运行 `test_refactor_arch.py` 16/16；组合运行 33/34（唯一失败在干净上游同样复现，属上游测试顺序污染） |

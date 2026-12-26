@@ -9,7 +9,7 @@
 #
 # 用法：
 #   ./fetch_tela.sh                   自动选版本/架构/CUDA，下载并解压
-#   ./fetch_tela.sh --version 0.5.26  指定版本
+#   ./fetch_tela.sh --version 0.6.1  指定版本
 #   ./fetch_tela.sh --cuda 13         强制 CUDA 13（cu134 包）
 #   ./fetch_tela.sh --cuda 12         强制 CUDA 12（cu128 包）
 #   ./fetch_tela.sh --force           已有文件也重新下载
