@@ -451,6 +451,7 @@ df -h . | tail -1
 | `未找到可用的 Python 3.9+` | 没装 Python | `sudo apt install python3 python3-venv python3-pip` |
 | `ModuleNotFoundError: PIL` | 缺 pillow | 重跑 `start_tela.sh`（已自动装）或 `pip install pillow` |
 | pip 报 `externally-managed-environment` | PEP 668 | 脚本已自动加 `--break-system-packages` |
+| `bash fetch_tela.sh` 报 `$'\r': command not found` / `set: pipefail` / `syntax error near unexpected token $'in\r'` | 脚本被 Windows 中转或 `core.autocrlf=true` 检出成 CRLF | `sed -i 's/\r$//' fetch_tela.sh start_tela.sh download.sh`；根治：`git config --global core.autocrlf input` 后重新 clone（仓库 `.gitattributes` 已强制 `*.sh text eol=lf`） |
 | `bin/tela` 未找到 | 引擎未拉 | `./fetch_tela.sh` |
 | `error while loading shared libraries` | CUDA 库路径 | `LD_LIBRARY_PATH="$PWD/lib:$LD_LIBRARY_PATH" ./bin/tela --version` |
 | `CUDA driver version is insufficient` | 驱动太老 | cu134 需 ≥580；或 `--cuda 12` 换 cu128 |

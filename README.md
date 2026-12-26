@@ -33,8 +33,10 @@ git clone https://github.com/qingyanjiu/t_linux_auto.git
 cd t_linux_auto
 
 chmod +x start_tela.sh fetch_tela.sh
+# 若脚本经 Windows 中转后出现 $'\r': command not found，先执行：
+# sed -i 's/\r$//' fetch_tela.sh start_tela.sh download.sh
 
-# 1. 拉取 tela 推理引擎（约 473MB，从官方 Releases 下载并校验 SHA256）
+# 1. 拉取 tela 推理引擎（约 481MB，从官方 Releases 下载并校验 SHA256）
 ./fetch_tela.sh
 
 # 2. 启动 Web UI
